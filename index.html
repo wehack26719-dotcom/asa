@@ -4,19 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Stock Kids</title>
-
-    <!-- PWA / iOS -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="StockKids" />
     <meta name="theme-color" content="#4A90D9" />
-
     <link rel="apple-touch-icon" href="/asa/apple-touch-icon.png" />
     <link rel="icon" type="image/png" href="/asa/icon-192.png" />
-    <script type="module" crossorigin src="/asa/assets/index-B5Dvm4u_.js"></script>
+    <link rel="manifest" href="/asa/manifest.webmanifest" />
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/asa/sw.js', { scope: '/asa/' });
+        });
+      }
+    </script>
+    <script type="module" crossorigin src="/asa/assets/index-CZ5u13br.js"></script>
     <link rel="stylesheet" crossorigin href="/asa/assets/index-BSW4ONBJ.css">
-  <link rel="manifest" href="/asa/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/asa/registerSW.js"></script></head>
+  </head>
   <body>
     <div id="root"></div>
   </body>

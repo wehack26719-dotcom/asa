@@ -1,1 +1,16 @@
-{"name":"Stock Kids","short_name":"StockKids","description":"Learn investing with $1,000,000 in virtual money!","start_url":"/asa/","display":"standalone","background_color":"#F6F9FF","theme_color":"#4A90D9","lang":"en","scope":"/asa/","orientation":"portrait","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
+{
+  "name": "Stock Kids",
+  "short_name": "StockKids",
+  "description": "Learn investing with $1,000,000 in virtual money!",
+  "theme_color": "#4A90D9",
+  "background_color": "#F6F9FF",
+  "display": "standalone",
+  "orientation": "portrait",
+  "start_url": "/asa/",
+  "scope": "/asa/",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

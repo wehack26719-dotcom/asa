@@ -1,1 +1,38 @@
-if(!self.define){let e,i={};const n=(n,o)=>(n=new URL(n+".js",o).href,i[n]||new Promise(i=>{if("document"in self){const e=document.createElement("script");e.src=n,e.onload=i,document.head.appendChild(e)}else e=n,importScripts(n),i()}).then(()=>{let e=i[n];if(!e)throw new Error(`Module ${n} didn’t register its module`);return e}));self.define=(o,d)=>{const s=e||("document"in self?document.currentScript.src:"")||location.href;if(i[s])return;let r={};const c=e=>n(e,s),f={module:{uri:s},exports:r,require:c};i[s]=Promise.all(o.map(e=>f[e]||c(e))).then(e=>(d(...e),r))}}define(["./workbox-e4022e15"],function(e){"use strict";self.skipWaiting(),e.clientsClaim(),e.precacheAndRoute([{url:"registerSW.js",revision:"ef9d6304df8b1dd7863e46d1b1aade97"},{url:"index.html",revision:"9f53bafd6ebef6bd7f6d7d6bac2bd5f2"},{url:"icons.svg",revision:"3b4fcfcf393eca4d264dca4a4663bc37"},{url:"icon-512.png",revision:"245d98100f3dc7c74688dedbeefb9e18"},{url:"icon-192.png",revision:"9084c50a021d0a73ef7ea7f41b04fa80"},{url:"favicon.svg",revision:"7e840862161341271697daa99a40d76b"},{url:"favicon.ico",revision:"5d26bb43614a4eedafb5fceb58771df8"},{url:"apple-touch-icon.png",revision:"186584f7f3d66847e9a2e1714b4d054e"},{url:"assets/index-BSW4ONBJ.css",revision:null},{url:"assets/index-B5Dvm4u_.js",revision:null},{url:"apple-touch-icon.png",revision:"186584f7f3d66847e9a2e1714b4d054e"},{url:"favicon.ico",revision:"5d26bb43614a4eedafb5fceb58771df8"},{url:"icon-192.png",revision:"9084c50a021d0a73ef7ea7f41b04fa80"},{url:"icon-512.png",revision:"245d98100f3dc7c74688dedbeefb9e18"},{url:"manifest.webmanifest",revision:"4808cc1e8a69d4d5a24693867ada4648"}],{}),e.cleanupOutdatedCaches(),e.registerRoute(new e.NavigationRoute(e.createHandlerBoundToURL("index.html"))),e.registerRoute(/^https:\/\/www\.fin-node\.net\//,new e.NetworkFirst({cacheName:"finnode-api",networkTimeoutSeconds:10,plugins:[new e.ExpirationPlugin({maxAgeSeconds:86400})]}),"GET")});
+// Simple service worker - cache app shell, network-first for API
+const CACHE = 'stockkids-v1';
+
+self.addEventListener('install', e => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', e => {
+  const url = e.request.url;
+  // Always network-first for Fin-node API
+  if (url.includes('fin-node.net')) {
+    e.respondWith(
+      fetch(e.request).catch(() => caches.match(e.request))
+    );
+    return;
+  }
+  // Cache-first for app assets
+  e.respondWith(
+    caches.match(e.request).then(cached => {
+      return cached || fetch(e.request).then(resp => {
+        if (resp.ok) {
+          const clone = resp.clone();
+          caches.open(CACHE).then(c => c.put(e.request, clone));
+        }
+        return resp;
+      });
+    })
+  );
+});
