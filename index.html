@@ -154,13 +154,25 @@ async function loadStocks(onProgress) {
     stockCache = Object.keys(META).map(demoStock);
     return stockCache;
   }
-  var stocks = [];
-  for(var i=0;i<index.tickers.length;i++) {
+
+  if(onProgress) onProgress(0, index.tickers.length, '');
+
+  // Fetch all tickers in parallel with a per-request timeout
+  function fetchWithTimeout(url, ms) {
+    return Promise.race([
+      fetch(url).then(function(r){ return r.json(); }),
+      new Promise(function(_, reject){ setTimeout(function(){ reject(new Error('timeout')); }, ms); })
+    ]);
+  }
+
+  var results = await Promise.allSettled(
+    index.tickers.map(function(sym){ return fetchWithTimeout('https://www.fin-node.net/api/v1/'+sym+'.json', 8000); })
+  );
+
+  var stocks = results.map(function(r, i) {
     var sym = index.tickers[i];
-    if(onProgress) onProgress(i+1, index.tickers.length, sym);
-    try {
-      var tr = await fetch('https://www.fin-node.net/api/v1/'+sym+'.json');
-      var td = await tr.json();
+    if(r.status==='fulfilled') {
+      var td = r.value;
       if(td.prices && td.prices.length) {
         var sorted = td.prices.slice().sort(function(a,b){return a.Date<b.Date?-1:1;});
         var history = sorted.map(function(p){return {date:p.Date,close:p.Close};});
@@ -168,11 +180,13 @@ async function loadStocks(onProgress) {
         var prev = sorted.length>=2?sorted[sorted.length-2].Close:latest;
         var chg = prev!==0?((latest-prev)/prev)*100:0;
         var m = META[sym]||{name:sym,sector:'Unknown',emoji:'📈'};
-        stocks.push({symbol:sym,name:m.name,sector:m.sector,emoji:m.emoji,
-          price:latest,updated:td.updated,changePercent:chg,history:history,isDemo:false});
-      } else { stocks.push(demoStock(sym)); }
-    } catch(e) { stocks.push(demoStock(sym)); }
-  }
+        return {symbol:sym,name:m.name,sector:m.sector,emoji:m.emoji,
+          price:latest,updated:td.updated,changePercent:chg,history:history,isDemo:false};
+      }
+    }
+    return demoStock(sym);
+  });
+
   stockCache = stocks;
   return stocks;
 }
@@ -241,14 +255,11 @@ function renderMarket() {
   if(stockCache.length) {
     renderMarketList();
   } else {
-    loadStocks(function(done,total,sym){
-      var el = document.getElementById('market-list');
-      if(el) el.innerHTML = '<div class="spinner">⏳<p style="font-size:16px;margin-top:12px;color:var(--muted)">Loading '+sym+'… ('+done+'/'+total+')</p></div>';
-    }).then(function(){
+    loadStocks().then(function(){
       if(currentTab==='market' && !onDetailPage) renderMarketList();
-    }).catch(function(e){
+    }).catch(function(){
       var el = document.getElementById('market-list');
-      if(el) el.innerHTML = '<div class="spinner">⚠️<p style="font-size:16px;margin-top:12px;">Failed to load. <button class="btn-blue btn" style="width:auto;padding:8px 20px;margin-top:12px;" onclick="refreshMarket()">Retry</button></p></div>';
+      if(el) el.innerHTML = '<div class="spinner">⚠️<p style="font-size:16px;margin-top:12px;">Failed to load.<br><button class="btn btn-blue" style="width:auto;padding:8px 20px;margin-top:12px;" onclick="refreshMarket()">Retry</button></p></div>';
     });
   }
 }
