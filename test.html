@@ -3,31 +3,46 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>Stock Kids Test</title>
+  <title>Stock Kids — Clearing Cache</title>
   <style>
     body { font-family: sans-serif; padding: 20px; background: #4A90D9; color: white; }
-    #out { background: white; color: black; padding: 16px; border-radius: 12px; margin-top: 16px; min-height: 100px; font-size: 14px; }
+    #out { background: white; color: black; padding: 16px; border-radius: 12px; margin-top: 16px; font-size: 14px; }
   </style>
 </head>
 <body>
-  <h2>📈 Stock Kids — API Test</h2>
-  <div id="out">Fetching stocks…</div>
+  <h2>📈 Stock Kids — Fixing…</h2>
+  <div id="out">Clearing old service worker…</div>
   <script>
     var out = document.getElementById('out');
-    fetch('https://www.fin-node.net/api/v1/index.json')
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        out.innerHTML = '<b>✅ API works!</b><br>Tickers: ' + d.tickers.join(', ');
-        return fetch('https://www.fin-node.net/api/v1/AAPL.json');
-      })
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        var last = d.prices[d.prices.length-1];
-        out.innerHTML += '<br><br><b>AAPL: $' + last.Close + '</b><br>Date: ' + last.Date;
-      })
-      .catch(function(e){
-        out.innerHTML = '<b>❌ Error: ' + e.message + '</b>';
+
+    // Unregister ALL service workers
+    function clearSW() {
+      if (!('serviceWorker' in navigator)) return Promise.resolve();
+      return navigator.serviceWorker.getRegistrations().then(function(regs) {
+        return Promise.all(regs.map(function(r) { return r.unregister(); }));
       });
+    }
+
+    // Clear all caches
+    function clearCaches() {
+      if (!('caches' in window)) return Promise.resolve();
+      return caches.keys().then(function(keys) {
+        return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+      });
+    }
+
+    clearSW().then(clearCaches).then(function() {
+      out.innerHTML = '✅ Cleared! Now testing API…';
+      return fetch('https://www.fin-node.net/api/v1/index.json');
+    }).then(function(r) {
+      return r.json();
+    }).then(function(d) {
+      out.innerHTML = '✅ All clear! API works — ' + d.tickers.length + ' stocks loaded.<br><br>';
+      out.innerHTML += '<b>Tap below to open the app:</b><br><br>';
+      out.innerHTML += '<a href="/asa/" style="background:#4A90D9;color:white;padding:12px 24px;border-radius:20px;font-size:16px;font-weight:bold;text-decoration:none;">Open Stock Kids →</a>';
+    }).catch(function(e) {
+      out.innerHTML = '❌ Error after clearing: ' + e.message;
+    });
   </script>
 </body>
 </html>
