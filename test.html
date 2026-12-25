@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Stock Kids Test</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; background: #4A90D9; color: white; }
+    #out { background: white; color: black; padding: 16px; border-radius: 12px; margin-top: 16px; min-height: 100px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h2>📈 Stock Kids — API Test</h2>
+  <div id="out">Fetching stocks…</div>
+  <script>
+    var out = document.getElementById('out');
+    fetch('https://www.fin-node.net/api/v1/index.json')
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        out.innerHTML = '<b>✅ API works!</b><br>Tickers: ' + d.tickers.join(', ');
+        return fetch('https://www.fin-node.net/api/v1/AAPL.json');
+      })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        var last = d.prices[d.prices.length-1];
+        out.innerHTML += '<br><br><b>AAPL: $' + last.Close + '</b><br>Date: ' + last.Date;
+      })
+      .catch(function(e){
+        out.innerHTML = '<b>❌ Error: ' + e.message + '</b>';
+      });
+  </script>
+</body>
+</html>
