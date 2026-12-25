@@ -1,22 +1,625 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Stock Kids</title>
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="StockKids" />
-    <meta name="theme-color" content="#4A90D9" />
-    <link rel="apple-touch-icon" href="/asa/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" href="/asa/icon-192.png" />
-    <link rel="manifest" href="/asa/manifest.webmanifest" />
-    
-    <script type="module" crossorigin src="/asa/assets/index-CZ5u13br.js"></script>
-    <link rel="stylesheet" crossorigin href="/asa/assets/index-BSW4ONBJ.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>Stock Kids</title>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="StockKids"/>
+<meta name="theme-color" content="#4A90D9"/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{--blue:#4A90D9;--green:#2E7D32;--red:#C62828;--orange:#E65100;--bg:#F6F9FF;--card:#fff;--text:#1A1A2E;--muted:#6b7280;--border:#e5e7eb;}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:480px;margin:0 auto;}
+#screen{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+nav{display:flex;background:#fff;border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);}
+nav button{flex:1;background:none;border:none;padding:8px 0 6px;font-size:11px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;}
+nav button.active{color:var(--blue);}
+nav button span{font-size:22px;}
+.header{background:var(--blue);padding:14px 16px 12px;color:#fff;display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.header h1{font-size:20px;font-weight:700;flex:1;}
+.scroll{flex:1;overflow-y:auto;padding:12px 16px 20px;}
+.card{background:var(--card);border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:16px;margin-bottom:10px;}
+.card.tap{cursor:pointer;}
+.banner{background:#FFF8E1;border-bottom:1px solid #FFE082;padding:7px 16px;font-size:12px;color:#5D4037;flex-shrink:0;}
+input[type=text],input[type=number],input[type=search]{width:100%;padding:10px 14px;border-radius:24px;border:1.5px solid var(--border);font-size:15px;background:#fff;font-family:inherit;outline:none;}
+.btn{border:none;border-radius:12px;padding:13px;font-size:17px;font-weight:700;color:#fff;width:100%;cursor:pointer;}
+.btn-green{background:var(--green);}
+.btn-red{background:var(--red);}
+.btn-blue{background:var(--blue);}
+.btn:disabled{opacity:.4;}
+.row{display:flex;align-items:center;gap:12px;}
+.muted{color:var(--muted);}
+.gain{color:var(--green);}
+.loss{color:var(--red);}
+.demo-badge{color:var(--orange);font-size:11px;}
+.tabs{display:flex;border-radius:10px;overflow:hidden;border:1.5px solid var(--border);margin-bottom:12px;}
+.tabs button{flex:1;padding:9px;font-size:15px;font-weight:700;background:#fff;border:none;cursor:pointer;color:var(--muted);}
+.tabs button.active-buy{background:var(--green);color:#fff;}
+.tabs button.active-sell{background:var(--red);color:#fff;}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:200;padding:20px;}
+.dialog{background:#fff;border-radius:20px;padding:24px;max-width:340px;width:100%;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0;}
+.lbl{font-size:11px;color:var(--muted);}
+.val{font-size:15px;font-weight:700;}
+#search-wrap{padding:10px 16px 6px;flex-shrink:0;}
+.spinner{text-align:center;padding:60px 20px;font-size:40px;}
+.attr{text-align:center;font-size:11px;color:var(--muted);padding:12px 8px;}
+canvas{display:block;width:100%;height:160px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="screen"></div>
+  <nav>
+    <button onclick="showTab('market')" id="tab-market" class="active"><span>📈</span>Market</button>
+    <button onclick="showTab('portfolio')" id="tab-portfolio"><span>💼</span>Portfolio</button>
+    <button onclick="showTab('history')" id="tab-history"><span>📋</span>History</button>
+    <button onclick="showTab('learn')" id="tab-learn"><span>📚</span>Learn</button>
+  </nav>
+</div>
+
+<script>
+// ── Data ────────────────────────────────────────────────────────────────────
+const META = {
+  AAPL:{name:'Apple',sector:'Technology',emoji:'🍎',demo:185},
+  MSFT:{name:'Microsoft',sector:'Technology',emoji:'🪟',demo:415},
+  GOOGL:{name:'Alphabet (Google)',sector:'Technology',emoji:'🔍',demo:170},
+  GOOG:{name:'Alphabet (Google) C',sector:'Technology',emoji:'🔍',demo:172},
+  AMZN:{name:'Amazon',sector:'Retail/Cloud',emoji:'📦',demo:190},
+  META:{name:'Meta (Facebook)',sector:'Social Media',emoji:'👍',demo:550},
+  TSLA:{name:'Tesla',sector:'Electric Cars',emoji:'⚡',demo:250},
+  NVDA:{name:'NVIDIA',sector:'Technology',emoji:'🎮',demo:130},
+  NFLX:{name:'Netflix',sector:'Entertainment',emoji:'🎬',demo:700},
+  DIS:{name:'Disney',sector:'Entertainment',emoji:'🏰',demo:95},
+  WMT:{name:'Walmart',sector:'Retail',emoji:'🛒',demo:85},
+  JPM:{name:'JPMorgan Chase',sector:'Banking',emoji:'🏦',demo:230},
+  BAC:{name:'Bank of America',sector:'Banking',emoji:'💳',demo:42},
+  GS:{name:'Goldman Sachs',sector:'Banking',emoji:'💰',demo:580},
+  XOM:{name:'ExxonMobil',sector:'Energy',emoji:'⛽',demo:115},
+  CVX:{name:'Chevron',sector:'Energy',emoji:'🛢️',demo:158},
+  SONY:{name:'Sony',sector:'Electronics',emoji:'🕹️',demo:23},
+  AMD:{name:'AMD',sector:'Technology',emoji:'💻',demo:155},
+  MU:{name:'Micron Technology',sector:'Technology',emoji:'🧠',demo:110},
+  INTC:{name:'Intel',sector:'Technology',emoji:'🔬',demo:22},
+  AVGO:{name:'Broadcom',sector:'Technology',emoji:'📡',demo:165},
+  TSM:{name:'TSMC',sector:'Technology',emoji:'🏭',demo:175},
+  MRVL:{name:'Marvell Technology',sector:'Technology',emoji:'⚙️',demo:90},
+  ORCL:{name:'Oracle',sector:'Technology',emoji:'🗄️',demo:190},
+  CRM:{name:'Salesforce',sector:'Technology',emoji:'☁️',demo:325},
+  PLTR:{name:'Palantir',sector:'Technology',emoji:'🔭',demo:55},
+  WBD:{name:'Warner Bros.',sector:'Entertainment',emoji:'🎥',demo:12},
+  BLK:{name:'BlackRock',sector:'Finance',emoji:'📊',demo:970},
+  SPCX:{name:'SPAC Index',sector:'Index Fund',emoji:'🚀',demo:20},
+  PSKY:{name:'Parsons Corp',sector:'Defense/Tech',emoji:'🛸',demo:85},
+};
+const STARTING_CASH = 1000000;
+
+// ── Storage ─────────────────────────────────────────────────────────────────
+function getPortfolio() {
+  try { return JSON.parse(localStorage.getItem('sk_portfolio') || '{}'); } catch{return {};}
+}
+function savePortfolio(p) { localStorage.setItem('sk_portfolio',JSON.stringify(p)); }
+function getCash() {
+  var v = localStorage.getItem('sk_cash');
+  return v === null ? STARTING_CASH : parseFloat(v);
+}
+function saveCash(n) { localStorage.setItem('sk_cash', n.toString()); }
+function getTxs() {
+  try { return JSON.parse(localStorage.getItem('sk_txs') || '[]'); } catch{return [];}
+}
+function addTx(tx) {
+  var txs = getTxs();
+  txs.unshift(tx);
+  localStorage.setItem('sk_txs', JSON.stringify(txs));
+}
+
+// ── Format ───────────────────────────────────────────────────────────────────
+function usd(n) { return n.toLocaleString('en-US',{style:'currency',currency:'USD'}); }
+function pct(n) { return (n>=0?'+':'')+n.toFixed(2)+'%'; }
+function fmtShares(n) { return n%1===0?n.toString():n.toFixed(4).replace(/\.?0+$/,''); }
+function fmtDate(ts) {
+  return new Date(ts).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+}
+function friendlyTs(iso) {
+  if(iso==='unavailable') return '⚠️ Unavailable';
+  try {
+    return new Date(iso).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+  } catch(e){ return iso; }
+}
+
+// ── Stock cache ───────────────────────────────────────────────────────────────
+var stockCache = [];
+
+function demoStock(sym) {
+  var m = META[sym] || {name:sym,sector:'Unknown',emoji:'📈',demo:50};
+  var history = [];
+  for(var i=0;i<30;i++) history.push({date:'demo-'+i, close: m.demo + i*0.3 + Math.sin(i*0.8)*m.demo*0.03});
+  return {symbol:sym,name:m.name,sector:m.sector,emoji:m.emoji,
+    price:history[history.length-1].close,updated:'unavailable',
+    changePercent:0,history:history,isDemo:true};
+}
+
+async function loadStocks(onProgress) {
+  if(stockCache.length) return stockCache;
+  var index;
+  try {
+    var r = await fetch('https://www.fin-node.net/api/v1/index.json');
+    index = await r.json();
+  } catch(e) {
+    stockCache = Object.keys(META).map(demoStock);
+    return stockCache;
+  }
+  var stocks = [];
+  for(var i=0;i<index.tickers.length;i++) {
+    var sym = index.tickers[i];
+    if(onProgress) onProgress(i+1, index.tickers.length, sym);
+    try {
+      var tr = await fetch('https://www.fin-node.net/api/v1/'+sym+'.json');
+      var td = await tr.json();
+      if(td.prices && td.prices.length) {
+        var sorted = td.prices.slice().sort(function(a,b){return a.Date<b.Date?-1:1;});
+        var history = sorted.map(function(p){return {date:p.Date,close:p.Close};});
+        var latest = sorted[sorted.length-1].Close;
+        var prev = sorted.length>=2?sorted[sorted.length-2].Close:latest;
+        var chg = prev!==0?((latest-prev)/prev)*100:0;
+        var m = META[sym]||{name:sym,sector:'Unknown',emoji:'📈'};
+        stocks.push({symbol:sym,name:m.name,sector:m.sector,emoji:m.emoji,
+          price:latest,updated:td.updated,changePercent:chg,history:history,isDemo:false});
+      } else { stocks.push(demoStock(sym)); }
+    } catch(e) { stocks.push(demoStock(sym)); }
+  }
+  stockCache = stocks;
+  return stocks;
+}
+
+// ── Chart ─────────────────────────────────────────────────────────────────────
+function drawChart(canvas, history, color) {
+  var dpr = window.devicePixelRatio||1;
+  var w = canvas.offsetWidth, h = canvas.offsetHeight;
+  canvas.width = w*dpr; canvas.height = h*dpr;
+  var ctx = canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  var prices = history.map(function(p){return p.close;});
+  var min = Math.min.apply(null,prices), max = Math.max.apply(null,prices);
+  var range = max-min||1;
+  var n = prices.length;
+  function x(i){return i*(w/(n-1));}
+  function y(v){return h - ((v-min)/range)*(h*0.85) - h*0.05;}
+  // Fill
+  ctx.beginPath();
+  ctx.moveTo(x(0),y(prices[0]));
+  for(var i=1;i<n;i++) ctx.lineTo(x(i),y(prices[i]));
+  ctx.lineTo(x(n-1),h); ctx.lineTo(0,h); ctx.closePath();
+  ctx.fillStyle=color+'22'; ctx.fill();
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(x(0),y(prices[0]));
+  for(var i=1;i<n;i++) ctx.lineTo(x(i),y(prices[i]));
+  ctx.strokeStyle=color; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.stroke();
+  // Dot
+  ctx.beginPath();
+  ctx.arc(x(n-1),y(prices[n-1]),5,0,2*Math.PI);
+  ctx.fillStyle=color; ctx.fill();
+}
+
+// ── Screens ───────────────────────────────────────────────────────────────────
+var currentTab = 'market';
+var selectedStock = null;
+var onDetailPage = false;
+
+function showTab(tab) {
+  currentTab = tab;
+  onDetailPage = false;
+  ['market','portfolio','history','learn'].forEach(function(t){
+    document.getElementById('tab-'+t).classList.toggle('active', t===tab);
+  });
+  if(tab==='market') renderMarket();
+  else if(tab==='portfolio') renderPortfolio();
+  else if(tab==='history') renderHistory();
+  else if(tab==='learn') renderLearn();
+}
+
+// ── Market ────────────────────────────────────────────────────────────────────
+var marketQuery = '';
+
+function renderMarket() {
+  var s = document.getElementById('screen');
+  s.innerHTML = `
+    <div class="header">
+      <h1>📈 Stock Market</h1>
+      <button onclick="refreshMarket()" style="background:rgba(255,255,255,.2);border:none;border-radius:20px;padding:5px 12px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">↻ Refresh</button>
+    </div>
+    <div class="banner">⏰ <b>End-of-day prices only</b> — not live. Data: <a href="https://fin-node.net" style="color:#1565C0;">Fin-node</a></div>
+    <div id="search-wrap"><input type="search" placeholder="🔍 Search by name or symbol…" value="${marketQuery}" oninput="filterMarket(this.value)"/></div>
+    <div class="scroll" id="market-list"><div class="spinner">⏳<p style="font-size:16px;margin-top:12px;color:var(--muted)">Loading stocks…</p></div></div>`;
+
+  if(stockCache.length) {
+    renderMarketList();
+  } else {
+    loadStocks(function(done,total,sym){
+      var el = document.getElementById('market-list');
+      if(el) el.innerHTML = '<div class="spinner">⏳<p style="font-size:16px;margin-top:12px;color:var(--muted)">Loading '+sym+'… ('+done+'/'+total+')</p></div>';
+    }).then(function(){
+      if(currentTab==='market' && !onDetailPage) renderMarketList();
+    }).catch(function(e){
+      var el = document.getElementById('market-list');
+      if(el) el.innerHTML = '<div class="spinner">⚠️<p style="font-size:16px;margin-top:12px;">Failed to load. <button class="btn-blue btn" style="width:auto;padding:8px 20px;margin-top:12px;" onclick="refreshMarket()">Retry</button></p></div>';
+    });
+  }
+}
+
+function renderMarketList() {
+  var el = document.getElementById('market-list');
+  if(!el) return;
+  var q = marketQuery.toLowerCase();
+  var list = stockCache.filter(function(s){
+    return !q || s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q);
+  });
+  if(!list.length){ el.innerHTML='<p style="text-align:center;margin-top:40px;color:var(--muted)">No stocks match your search.</p>'; return; }
+  el.innerHTML = list.map(function(s){
+    var chgColor = s.changePercent>=0?'var(--green)':'var(--red)';
+    return `<div class="card tap row" onclick="openStock('${s.symbol}')">
+      <span style="font-size:32px;min-width:44px;text-align:center;">${s.emoji}</span>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:16px;">${s.symbol}</div>
+        <div class="muted" style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${s.name}</div>
+        ${s.isDemo?'<div class="demo-badge">⚠️ Demo price</div>':''}
+      </div>
+      <div style="text-align:right;">
+        <div style="font-weight:700;font-size:16px;">${usd(s.price)}</div>
+        <div style="font-size:13px;font-weight:600;color:${chgColor};">${pct(s.changePercent)}</div>
+      </div>
+    </div>`;
+  }).join('') + '<p class="attr">Price data: Fin-node (fin-node.net) · Daily end-of-day · Not investment advice</p>';
+}
+
+function filterMarket(q) { marketQuery=q; renderMarketList(); }
+
+function refreshMarket() {
+  stockCache=[];
+  renderMarket();
+}
+
+// ── Stock Detail ───────────────────────────────────────────────────────────────
+function openStock(sym) {
+  selectedStock = stockCache.find(function(s){return s.symbol===sym;});
+  if(!selectedStock) return;
+  onDetailPage = true;
+  renderDetail();
+}
+
+function renderDetail() {
+  var s = selectedStock;
+  var portfolio = getPortfolio();
+  var holding = portfolio[s.symbol];
+  var cash = getCash();
+  var color = s.changePercent>=0?'#2E7D32':'#C62828';
+  var chgArrow = s.changePercent>=0?'▲':'▼';
+
+  var posHtml = '';
+  if(holding) {
+    var cv = holding.shares * s.price;
+    var gl = cv - holding.shares * holding.avgCost;
+    var glColor = gl>=0?'var(--green)':'var(--red)';
+    posHtml = `<div class="card" style="background:#EFF6FF;">
+      <div style="font-weight:700;font-size:15px;margin-bottom:10px;">My Position</div>
+      <div class="grid2">
+        <div><div class="lbl">Shares</div><div class="val">${fmtShares(holding.shares)}</div></div>
+        <div><div class="lbl">Avg cost</div><div class="val">${usd(holding.avgCost)}</div></div>
+        <div><div class="lbl">Current value</div><div class="val">${usd(cv)}</div></div>
+        <div><div class="lbl">Gain / Loss</div><div class="val" style="color:${glColor}">${usd(gl)}</div></div>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('screen').innerHTML = `
+    <div class="header">
+      <button onclick="backToMarket()" style="background:rgba(255,255,255,.2);border:none;border-radius:20px;padding:5px 14px;color:#fff;font-size:20px;cursor:pointer;">‹</button>
+      <h1>${s.emoji} ${s.symbol}</h1>
+    </div>
+    <div class="scroll" id="detail-scroll">
+      ${s.isDemo?`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:10px;padding:10px 14px;font-size:13px;color:#5D4037;margin-bottom:10px;">⚠️ <b>Demo prices only</b> — real data unavailable.</div>`:''}
+      <div class="card">
+        <div class="muted" style="font-size:13px;">${s.name}</div>
+        <div style="font-size:36px;font-weight:800;margin:4px 0;">${usd(s.price)}</div>
+        <div style="color:${color};font-weight:600;font-size:15px;">${chgArrow} ${pct(s.changePercent)} from previous close</div>
+        <div style="margin-top:8px;font-size:11px;color:${s.isDemo?'var(--orange)':'#5D4037'};background:${s.isDemo?'#FFF3E0':'#FFF8E1'};border-radius:6px;padding:5px 8px;">
+          ${s.isDemo?'⚠️ Demo price — not real market data':'⏰ Last updated: '+friendlyTs(s.updated)+' — may be delayed up to 24 h'}
+        </div>
+      </div>
+      <div class="card" style="padding:14px 8px 8px;">
+        <div style="font-weight:600;font-size:14px;margin-bottom:8px;padding-left:8px;">Price History (${s.history.length} days)</div>
+        <canvas id="price-chart"></canvas>
+      </div>
+      ${posHtml}
+      <div class="card">
+        <div style="font-weight:700;font-size:17px;margin-bottom:2px;">Practice Trade</div>
+        <div class="muted" style="font-size:13px;margin-bottom:12px;">No real money — practice only! 🎓</div>
+        <div class="tabs">
+          <button id="btn-buy" class="active-buy" onclick="setTradeTab('BUY')">Buy</button>
+          <button id="btn-sell" onclick="setTradeTab('SELL')">Sell</button>
+        </div>
+        <div id="trade-info" style="font-size:13px;color:var(--muted);margin-bottom:8px;">Cash available: ${usd(cash)}</div>
+        <input type="number" id="shares-input" min="0" step="0.0001" placeholder="Shares (e.g. 0.5 for half)" style="border-radius:10px;margin-bottom:8px;" oninput="updateCostPreview()"/>
+        <div id="cost-preview" style="font-size:14px;color:var(--blue);font-weight:600;margin-bottom:10px;min-height:20px;"></div>
+        <button class="btn btn-green" id="trade-btn" onclick="confirmTrade()">Buy ${s.symbol}</button>
+      </div>
+      <div id="trade-msg" style="margin-bottom:10px;"></div>
+      <p class="attr">Price data: Fin-node (fin-node.net) · Daily end-of-day · Not investment advice</p>
+    </div>`;
+
+  // Draw chart after render
+  setTimeout(function(){
+    var canvas = document.getElementById('price-chart');
+    if(canvas) drawChart(canvas, s.history, color);
+  }, 50);
+}
+
+var tradeTab = 'BUY';
+
+function setTradeTab(tab) {
+  tradeTab = tab;
+  var s = selectedStock;
+  var portfolio = getPortfolio();
+  var holding = portfolio[s.symbol];
+  var cash = getCash();
+  document.getElementById('btn-buy').className = tab==='BUY'?'active-buy':'';
+  document.getElementById('btn-sell').className = tab==='SELL'?'active-sell':'';
+  document.getElementById('trade-btn').className = 'btn '+(tab==='BUY'?'btn-green':'btn-red');
+  document.getElementById('trade-btn').textContent = (tab==='BUY'?'Buy ':'Sell ')+s.symbol;
+  document.getElementById('trade-info').textContent = tab==='BUY'
+    ? 'Cash available: '+usd(cash)
+    : 'Shares owned: '+(holding?fmtShares(holding.shares):'0');
+  document.getElementById('shares-input').value='';
+  document.getElementById('cost-preview').textContent='';
+}
+
+function updateCostPreview() {
+  var v = parseFloat(document.getElementById('shares-input').value);
+  var preview = document.getElementById('cost-preview');
+  if(!v||v<=0){preview.textContent='';return;}
+  var cost = v * selectedStock.price;
+  preview.textContent = tradeTab==='BUY'?'Total cost: '+usd(cost):'You\'ll receive: '+usd(cost);
+}
+
+function confirmTrade() {
+  var sharesVal = parseFloat(document.getElementById('shares-input').value);
+  if(!sharesVal||sharesVal<=0){showTradeMsg('Enter a number of shares.',false);return;}
+  var s = selectedStock;
+  var cost = sharesVal * s.price;
+  var msg = tradeTab==='BUY'
+    ? 'Buy '+fmtShares(sharesVal)+' share(s) of '+s.symbol+' for '+usd(cost)+'?'
+    : 'Sell '+fmtShares(sharesVal)+' share(s) of '+s.symbol+' for '+usd(cost)+'?';
+
+  document.body.insertAdjacentHTML('beforeend',`
+    <div class="overlay" id="confirm-overlay">
+      <div class="dialog">
+        <div style="font-weight:700;font-size:18px;margin-bottom:12px;">Confirm ${tradeTab}</div>
+        <p style="font-size:15px;margin-bottom:6px;">${msg}</p>
+        <p style="font-size:13px;color:var(--orange);margin-bottom:${s.isDemo?'4px':'16px'};">⚠️ Practice only — no real money.</p>
+        ${s.isDemo?'<p style="font-size:13px;color:var(--orange);margin-bottom:16px;">⚠️ Demo prices.</p>':''}
+        <div style="display:flex;gap:10px;">
+          <button onclick="closeConfirm()" style="flex:1;padding:12px;border-radius:10px;background:var(--border);font-weight:600;font-size:15px;border:none;cursor:pointer;">Cancel</button>
+          <button onclick="executeTrade(${sharesVal})" style="flex:1;padding:12px;border-radius:10px;background:${tradeTab==='BUY'?'var(--green)':'var(--red)'};color:#fff;font-weight:700;font-size:15px;border:none;cursor:pointer;">Confirm</button>
+        </div>
+      </div>
+    </div>`);
+}
+
+function closeConfirm() {
+  var el = document.getElementById('confirm-overlay');
+  if(el) el.remove();
+}
+
+function executeTrade(sharesVal) {
+  closeConfirm();
+  var s = selectedStock;
+  var portfolio = getPortfolio();
+  var cash = getCash();
+  var total = sharesVal * s.price;
+
+  if(tradeTab==='BUY') {
+    if(total>cash){showTradeMsg('Not enough cash. You have '+usd(cash)+'.', false);return;}
+    var existing = portfolio[s.symbol];
+    var newShares = (existing?existing.shares:0) + sharesVal;
+    var newAvg = existing ? ((existing.shares*existing.avgCost)+(sharesVal*s.price))/newShares : s.price;
+    portfolio[s.symbol] = {shares:newShares, avgCost:newAvg};
+    saveCash(cash - total);
+    savePortfolio(portfolio);
+    addTx({symbol:s.symbol,type:'BUY',shares:sharesVal,price:s.price,total:total,ts:Date.now(),isDemo:s.isDemo});
+    showTradeMsg('✅ Bought '+fmtShares(sharesVal)+' share(s) of '+s.symbol+'!', true);
+  } else {
+    var existing = portfolio[s.symbol];
+    if(!existing){showTradeMsg("You don't own any "+s.symbol+".", false);return;}
+    if(sharesVal>existing.shares){showTradeMsg('You only own '+fmtShares(existing.shares)+' shares.',false);return;}
+    var remaining = existing.shares - sharesVal;
+    if(remaining<0.00001) delete portfolio[s.symbol];
+    else portfolio[s.symbol].shares = remaining;
+    saveCash(cash + total);
+    savePortfolio(portfolio);
+    addTx({symbol:s.symbol,type:'SELL',shares:sharesVal,price:s.price,total:total,ts:Date.now(),isDemo:s.isDemo});
+    showTradeMsg('💸 Sold '+fmtShares(sharesVal)+' share(s) of '+s.symbol+'!', true);
+  }
+  renderDetail(); // refresh position
+}
+
+function showTradeMsg(msg, ok) {
+  var el = document.getElementById('trade-msg');
+  if(!el) return;
+  el.innerHTML = `<div class="card" style="background:${ok?'#F1F8F1':'#FFF1F0'};display:flex;align-items:center;gap:10px;">
+    <span style="flex:1;font-size:14px;">${msg}</span>
+    <button onclick="this.parentElement.parentElement.innerHTML=''" style="color:var(--blue);font-weight:600;background:none;border:none;cursor:pointer;font-size:14px;">OK</button>
+  </div>`;
+}
+
+function backToMarket() {
+  onDetailPage = false;
+  renderMarket();
+}
+
+// ── Portfolio ──────────────────────────────────────────────────────────────────
+function renderPortfolio() {
+  var portfolio = getPortfolio();
+  var cash = getCash();
+  var holdings = Object.keys(portfolio);
+
+  var marketValue = 0, gainLoss = 0;
+  holdings.forEach(function(sym){
+    var h = portfolio[sym];
+    var price = getPrice(sym);
+    marketValue += h.shares * price;
+    gainLoss += (price - h.avgCost) * h.shares;
+  });
+  var total = cash + marketValue;
+  var glColor = gainLoss>=0?'var(--green)':'var(--red)';
+
+  var holdingsHtml = holdings.length===0
+    ? `<div class="card" style="text-align:center;padding:32px;">
+        <div style="font-size:48px;">🛒</div>
+        <div style="font-weight:700;font-size:17px;margin-top:8px;">No stocks yet!</div>
+        <div class="muted" style="font-size:14px;margin-top:4px;">Go to Market and buy some stocks.</div>
+       </div>`
+    : holdings.map(function(sym){
+        var h = portfolio[sym];
+        var m = META[sym]||{name:sym,emoji:'📈'};
+        var price = getPrice(sym);
+        var cv = h.shares*price;
+        var gl = cv - h.shares*h.avgCost;
+        var glC = gl>=0?'var(--green)':'var(--red)';
+        return `<div class="card row">
+          <span style="font-size:28px;">${m.emoji}</span>
+          <div style="flex:1;">
+            <div style="font-weight:700;font-size:15px;">${sym}</div>
+            <div class="muted" style="font-size:13px;">${fmtShares(h.shares)} shares · avg ${usd(h.avgCost)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-weight:700;font-size:15px;">${usd(cv)}</div>
+            <div style="font-size:13px;font-weight:600;color:${glC};">${usd(gl)}</div>
+          </div>
+        </div>`;
+      }).join('');
+
+  document.getElementById('screen').innerHTML = `
+    <div class="header" style="flex-direction:column;align-items:flex-start;gap:2px;">
+      <h1>💼 My Portfolio</h1>
+      <div style="font-size:15px;opacity:.9;">Total: ${usd(total)}</div>
+    </div>
+    <div class="scroll">
+      <div class="card">
+        <div style="font-weight:700;font-size:17px;margin-bottom:12px;">Summary</div>
+        <div class="grid2">
+          <div><div class="lbl">💵 Virtual Cash</div><div class="val">${usd(cash)}</div></div>
+          <div><div class="lbl">📊 Stocks</div><div class="val">${usd(marketValue)}</div></div>
+          <div><div class="lbl">💰 Total</div><div class="val" style="color:var(--blue)">${usd(total)}</div></div>
+          <div><div class="lbl">📈 Gain / Loss</div><div class="val" style="color:${glColor}">${usd(gainLoss)}</div></div>
+        </div>
+        <p class="muted" style="font-size:13px;margin-top:12px;">You started with $1,000,000 in virtual money. Practice risk-free!</p>
+      </div>
+      ${holdings.length?'<div style="font-weight:700;font-size:17px;margin-bottom:8px;">My Stocks</div>':''}
+      ${holdingsHtml}
+    </div>`;
+}
+
+function getPrice(sym) {
+  var s = stockCache.find(function(s){return s.symbol===sym;});
+  return s ? s.price : (META[sym]?META[sym].demo:50);
+}
+
+// ── History ────────────────────────────────────────────────────────────────────
+function renderHistory() {
+  var txs = getTxs();
+  var rows = txs.length===0
+    ? `<div style="text-align:center;margin-top:60px;"><div style="font-size:48px;">📭</div><div style="font-weight:700;font-size:17px;margin-top:8px;">No trades yet!</div><div class="muted" style="font-size:14px;margin-top:4px;">Your trade history will appear here.</div></div>`
+    : txs.map(function(tx){
+        var isBuy=tx.type==='BUY';
+        var m=META[tx.symbol]||{emoji:'📈'};
+        var color=isBuy?'var(--green)':'var(--red)';
+        return `<div class="card row">
+          <span style="font-size:22px;">${isBuy?'🟢':'🔴'}</span>
+          <div style="flex:1;">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span style="font-weight:700;color:${color};font-size:14px;">${tx.type}</span>
+              <span style="font-weight:700;font-size:15px;">${m.emoji} ${tx.symbol}</span>
+            </div>
+            <div class="muted" style="font-size:13px;">${fmtShares(tx.shares)} share(s) @ ${usd(tx.price)}</div>
+            <div class="muted" style="font-size:11px;">${fmtDate(tx.ts)}</div>
+            ${tx.isDemo?'<div class="demo-badge">⚠️ Demo price — not a real trade</div>':''}
+          </div>
+          <div style="font-weight:700;font-size:15px;color:${color};">${isBuy?'-':'+'} ${usd(tx.total)}</div>
+        </div>`;
+      }).join('');
+
+  document.getElementById('screen').innerHTML = `
+    <div class="header"><h1>📋 Trade History</h1></div>
+    <div class="scroll">${rows}</div>`;
+}
+
+// ── Learn ──────────────────────────────────────────────────────────────────────
+var learnOpen = -1;
+var LESSONS = [
+  {emoji:'🏪',title:'What is a Stock?',short:'Owning a tiny piece of a company.',
+   body:['When a company wants to grow, it can sell small pieces of itself called shares. If you buy a share of Apple, you own a tiny slice of Apple!','If the company does well, more people want to buy shares — so the price goes up. If it struggles, the price might go down.','💡 Owning stock means you share in both the wins AND the losses.']},
+  {emoji:'🎲',title:'What is Risk?',short:'Sometimes prices go up. Sometimes down.',
+   body:['Risk means when you invest, you might earn money — or lose money. Nobody can promise which will happen.','⚠️ No strategy guarantees you\'ll always make money. Anyone who promises guaranteed profits is not telling the truth.','The key is to only invest money you won\'t need for a long time.']},
+  {emoji:'🧺',title:'What is Diversification?',short:"Don't put all eggs in one basket!",
+   body:['Diversification means spreading your money across many different stocks and industries.','That way, if one company does badly, the others might help balance it out.','🧺 Like carrying eggs in many baskets — dropping one doesn\'t ruin everything.']},
+  {emoji:'⏳',title:'Long-Term Investing',short:'Patience is a superpower!',
+   body:['Stock prices bounce around every day. But over long periods, the market has generally grown.','⏳ Investors who hold through ups and downs usually do better than people who panic-sell.','⚠️ Past performance does not guarantee future results.']},
+  {emoji:'🔄',title:'How Do Prices Change?',short:'Supply, demand, and news.',
+   body:['Prices change because of supply and demand — if lots of people want to buy a stock, the price goes up. If many want to sell, it goes down.','📰 News matters too — big profits push prices up, scandals push them down.']},
+  {emoji:'⏰',title:'Understanding Delayed Prices',short:'These prices are from yesterday.',
+   body:['Prices here come from Fin-node (fin-node.net) — daily end-of-day snapshots, not live.','⏰ Always check the "Last updated" time on each stock. In real life, use a live quote before making decisions.']},
+  {emoji:'🏦',title:'What is a Portfolio?',short:'Your collection of investments.',
+   body:['A portfolio is your collection of investments — all the stocks you own plus any cash.','In this app it shows your $1,000,000 virtual cash, your stocks, and whether they\'ve gone up or down.']},
+  {emoji:'❓',title:'Should I Invest Real Money?',short:'Talk to a trusted adult first!',
+   body:['This app uses pretend money only. No real money ever.','🗣️ Talk to a parent or guardian first. In many countries you must be 18 to open a brokerage account.','⚠️ Never invest money you can\'t afford to lose.']}
+];
+
+function toggleLesson(i) {
+  learnOpen = learnOpen===i?-1:i;
+  renderLearn();
+}
+
+function renderLearn() {
+  var lessons = LESSONS.map(function(l,i){
+    var open = learnOpen===i;
+    var body = open?'<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">'+
+      l.body.map(function(p){return '<p style="font-size:14px;line-height:1.6;margin-bottom:8px;">'+p+'</p>';}).join('')+
+      '</div>':'';
+    return `<div class="card tap" onclick="toggleLesson(${i})">
+      <div class="row">
+        <span style="font-size:28px;">${l.emoji}</span>
+        <div style="flex:1;">
+          <div style="font-weight:700;font-size:15px;">${l.title}</div>
+          <div class="muted" style="font-size:13px;">${l.short}</div>
+        </div>
+        <span style="font-size:20px;color:var(--blue);">${open?'▲':'▼'}</span>
+      </div>
+      ${body}
+    </div>`;
+  }).join('');
+
+  document.getElementById('screen').innerHTML = `
+    <div class="header" style="background:#4CAF50;flex-direction:column;align-items:flex-start;gap:2px;">
+      <h1>📚 Learn Investing</h1>
+      <div style="font-size:14px;opacity:.9;">Tap a topic to read more!</div>
+    </div>
+    <div class="scroll">
+      ${lessons}
+      <div class="card" style="background:#FFF8E1;border:1px solid #FFE082;">
+        <div style="font-weight:700;font-size:15px;margin-bottom:8px;">⚠️ Important Reminder</div>
+        <p style="font-size:13px;line-height:1.6;">This app is for learning only. No real money. No strategy guarantees profits. Past performance does not predict future results. Not financial advice. Always consult a trusted adult.</p>
+      </div>
+    </div>`;
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+showTab('market');
+</script>
+</body>
 </html>
