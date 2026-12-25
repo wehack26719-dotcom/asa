@@ -14,15 +14,15 @@
 
     <link rel="apple-touch-icon" href="/asa/apple-touch-icon.png" />
     <link rel="icon" type="image/png" href="/asa/icon-192.png" />
-    <script type="module" crossorigin src="/asa/assets/index-CZcsC2IN.js"></script>
+    <script type="module" crossorigin src="/asa/assets/index-C6Itmwou.js"></script>
     <link rel="stylesheet" crossorigin href="/asa/assets/index-BSW4ONBJ.css">
   <link rel="manifest" href="/asa/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/asa/registerSW.js"></script>
   <script>
     (function(){
-      var redirect = sessionStorage.redirect;
-      delete sessionStorage.redirect;
-      if (redirect && redirect !== location.href) {
-        history.replaceState(null, null, redirect.replace(location.origin + '/asa', ''));
+      var p = sessionStorage.getItem('spa-redirect');
+      if (p) {
+        sessionStorage.removeItem('spa-redirect');
+        window.history.replaceState(null, '', p);
       }
     })();
   </script>
